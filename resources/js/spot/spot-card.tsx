@@ -9,6 +9,7 @@ export interface Spot {
 }
 
 export default function SpotCard({
+  id,
   name,
   description,
   lat,
@@ -18,6 +19,7 @@ export default function SpotCard({
   return (
     <div className="border border-black rounded-sm p-2 flex-col">
       <h3>{name}</h3>
+      <p>{`ID: ${id}`}</p>
       <p>{`Posted: ${created_at}`}</p>
       <p>{description}</p>
       <ul>
