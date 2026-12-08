@@ -1,6 +1,13 @@
 # Laravel for Rust Application
 
-This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend. It is a skateboard spot community app.
+
+## Working Agreement
+
+- **Frontend only.** Only edit files under `resources/js/` (and `resources/css/app.css` for global styles). Do not write or modify any Rust code—`src/`, `database/`, `tests/`, and all other server-side files are off limits.
+- The user handles all server-side work: handlers, routes, models, migrations, business logic, and tests. If a change seems to require a server-side update, say so instead of implementing it.
+- When styling, do not test the UI (no dev server, screenshots, or browser checks). Write simple, clean Tailwind and trust that it renders correctly.
+- Keep styling minimal and consistent: plain Tailwind utilities, no heavy custom CSS, no new UI dependencies. Global style changes belong in `resources/css/app.css`.
 
 ## Project Layout
 

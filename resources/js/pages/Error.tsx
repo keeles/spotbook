@@ -1,3 +1,4 @@
+import { Link } from "@inertiajs/react";
 import Layout from "@/layout";
 
 interface Props {
@@ -10,13 +11,15 @@ interface Props {
 export default function Error({ error }: Props) {
   return (
     <Layout>
-      <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-        <main className="flex items-center gap-4 text-[#706f6c]">
-          <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-            {error.status}
-          </span>
-          <p className="text-sm">{error.message}</p>
-        </main>
+      <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-6 text-center">
+        <p className="font-semibold text-6xl tracking-tight">{error.status}</p>
+        <p className="mt-3 text-muted">{error.message}</p>
+        <Link
+          href="/"
+          className="mt-8 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white transition hover:bg-ink/90"
+        >
+          {"Back to SpotBook"}
+        </Link>
       </div>
     </Layout>
   );

@@ -12,3 +12,7 @@ pub async fn index() -> Page {
 pub async fn get(spot: Spot) -> Page {
     inertia::render("Spot", props! { spot })
 }
+
+pub async fn new() -> Page {
+    inertia::render("NewSpot", {})
+}

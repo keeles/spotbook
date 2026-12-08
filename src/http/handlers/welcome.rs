@@ -5,7 +5,7 @@ use crate::models::{Spot, User};
 pub async fn show() -> Page {
     let users = User::query()
         .order_by(User::created_at.desc())
-        .limit(5)
+        .limit(6)
         .get()
         .await
         .unwrap_or_default();
