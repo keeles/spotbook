@@ -1,3 +1,4 @@
+import Layout from "@/layout";
 import SpotCard, { Spot } from "@/spot/spot-card";
 
 interface Props {
@@ -8,8 +9,10 @@ export default function Spots({ spot }: Props) {
   if (!spot) return null;
 
   return (
-    <div>
-      <SpotCard {...spot} />
-    </div>
+    <Layout>
+      <div>
+        <SpotCard {...spot} />
+      </div>
+    </Layout>
   );
 }
