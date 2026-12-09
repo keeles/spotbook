@@ -8,6 +8,7 @@ interface Props {
 
 export default function SpotPage({ spot }: Props) {
   if (!spot) return null;
+  console.log(spot);
 
   return (
     <Layout>

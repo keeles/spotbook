@@ -1,4 +1,4 @@
-use laravel::model::{HasOne, model};
+use laravel::model::{BelongsTo, HasOne, model};
 use laravel::time::Timestamp;
 
 use crate::models::{Spot, User};
@@ -6,6 +6,8 @@ use crate::models::{Spot, User};
 #[model(table = "spot_images")]
 pub struct Image {
     pub id: u64,
+    pub user_id: u64,
+    pub spot_id: Option<u64>,
     pub storage_key: String,
     pub mime_type: String,
     pub width: u64,
@@ -14,9 +16,9 @@ pub struct Image {
     pub sort_order: u8,
     pub created_at: Timestamp,
 
-    #[has_one(foreign_key = "id")]
-    pub user_id: HasOne<User>,
+    #[has_one(foreign_key = "id", local_key = "user_id")]
+    pub user: HasOne<User>,
 
-    #[has_one(foreign_key = "id")]
-    pub spot: HasOne<Spot>,
+    #[belongs_to]
+    pub spot: BelongsTo<Option<Spot>>,
 }

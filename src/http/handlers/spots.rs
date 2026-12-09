@@ -6,7 +6,7 @@ use laravel::{
     validation::Valid,
 };
 
-use crate::models::Spot;
+use crate::models::{Spot, User};
 
 pub async fn index() -> Page {
     // if no spots, oh well just show nothing and handle in front-end
@@ -16,11 +16,12 @@ pub async fn index() -> Page {
 }
 
 pub async fn get(spot: Spot) -> Page {
+    // TODO: send images with spot
     inertia::render("Spot", props! { spot })
 }
 
 pub async fn new() -> Page {
-    inertia::render("NewSpot", {})
+    inertia::render("NewSpot", props! {})
 }
 
 #[laravel::input(fills = Spot)]
@@ -38,8 +39,15 @@ pub struct StoreSpot {
     pub lon: f64,
 }
 
-pub async fn store(Valid(form): Valid<StoreSpot>) -> laravel::Result<Redirect> {
-    let spot = create!(Spot { ..form }).await?;
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<StoreSpot>,
+) -> laravel::Result<Redirect> {
+    let spot = create!(Spot {
+        user_id: user.id,
+        ..form
+    })
+    .await?;
 
     Ok(redirect!(get, spot.id))
 }

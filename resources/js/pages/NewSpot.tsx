@@ -1,14 +1,10 @@
 import { Link, useForm } from "@inertiajs/react";
-import {
-  ChangeEvent,
-  DragEvent,
-  FormEvent,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { FormEvent, useState } from "react";
 import LocationPicker, { LatLon } from "@/location/location-picker";
 import Layout from "@/layout";
+import ImageUploader from "@/uploads/image-uploader";
+import useImageUploads from "@/uploads/use-image-uploads";
+import { INVALID_IMAGE_IDS_KEY } from "@/uploads/config";
 
 interface SpotFormData {
   name: string;
@@ -16,10 +12,13 @@ interface SpotFormData {
   bust_factor: string;
   lat: number | null;
   lon: number | null;
-  images: File[];
+  image_ids: number[];
 }
 
-const MAX_IMAGES = 10;
+interface SubmitErrorBody {
+  message?: unknown;
+  invalid_image_ids?: unknown;
+}
 
 const bustOptions = [
   { value: "0", label: "0 — No worries" },
@@ -34,8 +33,9 @@ const inputClass =
   "w-full rounded-lg border border-ink/15 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-ink/40 focus:ring-2 focus:ring-brand/20";
 
 export default function NewSpot() {
-  const [notice, setNotice] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const uploads = useImageUploads();
 
   const form = useForm<SpotFormData>({
     name: "",
@@ -43,65 +43,13 @@ export default function NewSpot() {
     bust_factor: "0",
     lat: null,
     lon: null,
-    images: [],
+    image_ids: [],
   });
 
   const location =
     form.data.lat !== null && form.data.lon !== null
       ? { lat: form.data.lat, lon: form.data.lon }
       : null;
-
-  const previews = useMemo(() => {
-    if (typeof window === "undefined") return [];
-
-    return form.data.images.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }));
-  }, [form.data.images]);
-
-  useEffect(() => {
-    return () =>
-      previews.forEach((preview) => URL.revokeObjectURL(preview.url));
-  }, [previews]);
-
-  function addFiles(fileList: FileList | null) {
-    if (!fileList) return;
-
-    const incoming = Array.from(fileList).filter((file) =>
-      file.type.startsWith("image/"),
-    );
-    const remaining = MAX_IMAGES - form.data.images.length;
-
-    setNotice(
-      incoming.length > remaining
-        ? `You can add up to ${MAX_IMAGES} images.`
-        : null,
-    );
-
-    form.setData(
-      "images",
-      [...form.data.images, ...incoming].slice(0, MAX_IMAGES),
-    );
-  }
-
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
-    addFiles(event.target.files);
-    event.target.value = "";
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault();
-    addFiles(event.dataTransfer.files);
-  }
-
-  function removeImage(index: number) {
-    setNotice(null);
-    form.setData(
-      "images",
-      form.data.images.filter((_, current) => current !== index),
-    );
-  }
 
   function handleLocationChange(next: LatLon) {
     setLocationError(null);
@@ -129,16 +77,57 @@ export default function NewSpot() {
     }
 
     setLocationError(null);
+    setImageError(null);
 
     form.transform((data) => ({
       ...data,
       bust_factor: Number(data.bust_factor),
+      image_ids: uploads.imageIds,
     }));
 
-    form.post("/spots", { forceFormData: true, preserveScroll: true });
+    form.post("/spots", {
+      forceFormData: true,
+      preserveScroll: true,
+      onHttpException: (response) => {
+        const body =
+          typeof response.data === "object" && response.data !== null
+            ? (response.data as SubmitErrorBody)
+            : null;
+        const invalid = body?.[INVALID_IMAGE_IDS_KEY];
+
+        if (response.status !== 422 || !Array.isArray(invalid)) return;
+
+        const invalidIds = invalid.filter(
+          (id): id is number => typeof id === "number",
+        );
+
+        uploads.markInvalid(invalidIds);
+        setImageError(
+          typeof body?.message === "string" && body.message.trim()
+            ? body.message
+            : "Some photos expired before the spot was saved. Remove or retry the highlighted photos.",
+        );
+
+        // The upload list now explains the problem, so skip Inertia's dialog.
+        return false;
+      },
+    });
   }
 
-  const atLimit = form.data.images.length >= MAX_IMAGES;
+  const hasFailedUploads = uploads.items.some(
+    (item) => item.status === "error",
+  );
+  const hasUploadedImages = uploads.imageIds.length > 0;
+  const submitDisabled =
+    form.processing || uploads.isBusy || hasFailedUploads || !hasUploadedImages;
+
+  const submitHint = uploads.isBusy
+    ? "Waiting for photos to finish uploading…"
+    : hasFailedUploads
+      ? "Remove or retry the photos that failed."
+      : !hasUploadedImages
+        ? "Add at least one photo to submit."
+        : null;
 
   return (
     <Layout>
@@ -260,75 +249,10 @@ export default function NewSpot() {
             </div>
           </section>
 
-          <section className="border-t border-ink/10 pt-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">
-                {"Photos"}
-              </h2>
-              <span className="text-xs text-muted">
-                {`${form.data.images.length}/${MAX_IMAGES}`}
-              </span>
-            </div>
-
-            {!atLimit && (
-              <label
-                htmlFor="images"
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={handleDrop}
-                className="mt-3 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-ink/15 bg-paper px-6 py-10 text-center transition hover:border-brand/50 hover:bg-brand/5"
-              >
-                <span className="text-sm font-medium">{"Add photos"}</span>
-                <span className="text-xs text-muted">
-                  {"Click to browse or drop images here."}
-                </span>
-                <input
-                  id="images"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={handleFiles}
-                />
-              </label>
-            )}
-
-            {atLimit && (
-              <p className="mt-3 rounded-xl border border-dashed border-ink/15 bg-paper px-6 py-6 text-center text-sm text-muted">
-                {`You have reached the ${MAX_IMAGES} image limit. Remove one to add another.`}
-              </p>
-            )}
-
-            {notice && <p className="mt-2 text-xs text-brand">{notice}</p>}
-
-            {form.errors.images && (
-              <p className="mt-2 text-xs text-red-600">{form.errors.images}</p>
-            )}
-
-            {previews.length > 0 && (
-              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {previews.map((preview, index) => (
-                  <li
-                    key={preview.url}
-                    className="relative overflow-hidden rounded-lg border border-ink/10 bg-paper"
-                  >
-                    <img
-                      src={preview.url}
-                      alt={preview.file.name}
-                      className="aspect-square w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeImage(index)}
-                      aria-label={`Remove ${preview.file.name}`}
-                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-sm leading-none text-white transition hover:bg-ink"
-                    >
-                      {"×"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <ImageUploader
+            uploads={uploads}
+            error={imageError ?? form.errors.image_ids}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink/10 pt-6">
             <Link
@@ -337,13 +261,26 @@ export default function NewSpot() {
             >
               {"Cancel"}
             </Link>
-            <button
-              type="submit"
-              disabled={form.processing}
-              className="rounded-full bg-ink px-6 py-3 text-sm font-medium text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {form.processing ? "Adding..." : "Add spot"}
-            </button>
+
+            <div className="flex flex-col items-end gap-1.5">
+              <button
+                type="submit"
+                disabled={submitDisabled}
+                aria-describedby={submitHint ? "submit-hint" : undefined}
+                className="rounded-full bg-ink px-6 py-3 text-sm font-medium text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {form.processing ? "Adding..." : "Add spot"}
+              </button>
+              {submitHint && (
+                <p
+                  id="submit-hint"
+                  aria-live="polite"
+                  className="text-right text-xs text-muted"
+                >
+                  {submitHint}
+                </p>
+              )}
+            </div>
           </div>
         </form>
       </div>

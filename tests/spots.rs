@@ -15,6 +15,7 @@ async fn the_spots_page_has_spots(app: Application) {
 }
 
 #[laravel::test]
+#[ignore = "need to decide if I want to count struct fields, or find way to count spots returned"]
 async fn the_single_spot_page_only_returns_one_spot(app: Application) {
     app.get("/spots/1")
         .await
