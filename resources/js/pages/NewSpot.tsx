@@ -7,14 +7,15 @@ import {
   useMemo,
   useState,
 } from "react";
+import LocationPicker, { LatLon } from "@/location/location-picker";
 import Layout from "@/layout";
 
 interface SpotFormData {
   name: string;
   description: string;
   bust_factor: string;
-  lat: string;
-  lon: string;
+  lat: number | null;
+  lon: number | null;
   images: File[];
 }
 
@@ -34,15 +35,21 @@ const inputClass =
 
 export default function NewSpot() {
   const [notice, setNotice] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const form = useForm<SpotFormData>({
     name: "",
     description: "",
     bust_factor: "0",
-    lat: "",
-    lon: "",
+    lat: null,
+    lon: null,
     images: [],
   });
+
+  const location =
+    form.data.lat !== null && form.data.lon !== null
+      ? { lat: form.data.lat, lon: form.data.lon }
+      : null;
 
   const previews = useMemo(() => {
     if (typeof window === "undefined") return [];
@@ -96,14 +103,36 @@ export default function NewSpot() {
     );
   }
 
+  function handleLocationChange(next: LatLon) {
+    setLocationError(null);
+    form.setData((data) => ({ ...data, lat: next.lat, lon: next.lon }));
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (form.data.lat === null || form.data.lon === null) {
+      setLocationError("Drop a pin on the map to set the spot's location.");
+      return;
+    }
+
+    if (
+      form.data.lat < -90 ||
+      form.data.lat > 90 ||
+      form.data.lon < -180 ||
+      form.data.lon > 180
+    ) {
+      setLocationError(
+        "That pin is outside the valid map area. Move it and try again.",
+      );
+      return;
+    }
+
+    setLocationError(null);
 
     form.transform((data) => ({
       ...data,
       bust_factor: Number(data.bust_factor),
-      lat: data.lat === "" ? null : Number(data.lat),
-      lon: data.lon === "" ? null : Number(data.lon),
     }));
 
     form.post("/spots", { forceFormData: true, preserveScroll: true });
@@ -209,50 +238,25 @@ export default function NewSpot() {
                   </p>
                 )}
               </div>
+            </div>
+          </section>
 
-              <div>
-                <label htmlFor="lat" className="text-sm font-medium">
-                  {"Latitude"}
-                </label>
-                <input
-                  id="lat"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min={-90}
-                  max={90}
-                  value={form.data.lat}
-                  onChange={(event) => form.setData("lat", event.target.value)}
-                  placeholder="e.g. 51.5074"
-                  className={`${inputClass} mt-1.5`}
-                  required
-                />
-                {form.errors.lat && (
-                  <p className="mt-1 text-xs text-red-600">{form.errors.lat}</p>
-                )}
-              </div>
+          <section className="border-t border-ink/10 pt-6">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-muted">
+              {"Location"}
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              {
+                "Search for the spot, then drag the pin to fine-tune its position."
+              }
+            </p>
 
-              <div>
-                <label htmlFor="lon" className="text-sm font-medium">
-                  {"Longitude"}
-                </label>
-                <input
-                  id="lon"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min={-180}
-                  max={180}
-                  value={form.data.lon}
-                  onChange={(event) => form.setData("lon", event.target.value)}
-                  placeholder="e.g. -0.1278"
-                  className={`${inputClass} mt-1.5`}
-                  required
-                />
-                {form.errors.lon && (
-                  <p className="mt-1 text-xs text-red-600">{form.errors.lon}</p>
-                )}
-              </div>
+            <div className="mt-4">
+              <LocationPicker
+                value={location}
+                onChange={handleLocationChange}
+                error={locationError ?? form.errors.lat ?? form.errors.lon}
+              />
             </div>
           </section>
 

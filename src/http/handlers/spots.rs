@@ -1,4 +1,10 @@
-use laravel::inertia::{self, Page, props};
+use laravel::{
+    http::Redirect,
+    inertia::{self, Page, props},
+    model::create,
+    prelude::*,
+    validation::Valid,
+};
 
 use crate::models::Spot;
 
@@ -15,4 +21,25 @@ pub async fn get(spot: Spot) -> Page {
 
 pub async fn new() -> Page {
     inertia::render("NewSpot", {})
+}
+
+#[laravel::input(fills = Spot)]
+#[validate(anyone)]
+pub struct StoreSpot {
+    #[validate(required, max_length(255), unique(Spot::name))]
+    name: String,
+    #[validate(required)]
+    description: String,
+    #[validate(required)]
+    pub bust_factor: u8,
+    #[validate(required)]
+    pub lat: f64,
+    #[validate(required)]
+    pub lon: f64,
+}
+
+pub async fn store(Valid(form): Valid<StoreSpot>) -> laravel::Result<Redirect> {
+    let spot = create!(Spot { ..form }).await?;
+
+    Ok(redirect!(get, spot.id))
 }
