@@ -1,7 +1,7 @@
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::{Image, User};
 
 #[model(table = "spots")]
 pub struct Spot {
@@ -16,6 +16,9 @@ pub struct Spot {
 
     #[belongs_to]
     pub user: BelongsTo<User>,
+
+    #[has_many]
+    pub images: HasMany<Image>,
 }
 
 #[factory(Spot)]

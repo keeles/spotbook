@@ -15,12 +15,11 @@ async fn the_users_page_has_users(app: Application) {
 }
 
 #[laravel::test]
-#[ignore = "need to decide if I want to count struct fields, or find way to count users returned"]
-async fn the_single_user_page_only_returns_one_user(app: Application) {
+async fn the_single_user_page_returns_the_requested_user(app: Application) {
     app.get("/homies/1")
         .await
         .assert_inertia()
-        //TODO: this fails because this actually counts keys in struct not number of users
-        .has_count("user", 1)
-        .first("user", |user| user.satisfies("id", |id: u64| id == 1));
+        .has("user")
+        .satisfies("user.id", |id: u64| id == 1)
+        .missing("user.password");
 }
